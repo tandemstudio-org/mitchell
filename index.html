@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Mitchell's Game Room: the games Mitchell is making, like Quackers and Digi Friend, and the stuff he likes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%2314233F'/%3E%3Cg fill='%23B8F02E'%3E%3Crect x='7' y='9' width='5' height='18'/%3E%3Crect x='24' y='9' width='5' height='18'/%3E%3Crect x='12' y='12' width='4' height='5'/%3E%3Crect x='20' y='12' width='4' height='5'/%3E%3Crect x='16' y='15' width='4' height='5'/%3E%3C/g%3E%3C/svg%3E">
+<title>Mitchell's Game Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Lexend:wght@400;600;700&family=Space+Mono:wght@400;700&family=Gochi+Hand&family=Grandstander:wght@900&display=swap">
+<style>
+/* Layout: a game designer's notebook. Light theme is graph paper, dark theme is a blueprint. One phone-width column: a player card up top, then index cards taped to the page (likes, games, how I make games). Arcade-sign display type, marker highlights, mono labels. */
+:root{
+  --paper:#F4F7FB; --grid:#D3E1EF; --grid-major:#B9CDE2; --ink:#14233F; --ink-soft:#4A5D7A;
+  --card:#FFFFFF; --card-edge:#14233F; --tape:rgba(255,233,74,.75);
+  --red:#FF5A36; --blue:#2F5BFF; --lime:#B8F02E; --hi:#FFE94A; --violet:#7A4DFF;
+  --shadow:#14233F; --dash:#9FB3CB;
+  --display:"Bungee","Arial Black",Impact,system-ui,sans-serif;
+  --body:"Lexend","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Space Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --hand:"Gochi Hand","Bradley Hand","Segoe Print",cursive;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0E2654; --grid:#1B3A72; --grid-major:#28508F; --ink:#EAF2FF; --ink-soft:#A9BEDF;
+  --card:#12306A; --card-edge:#CFE0FF; --tape:rgba(255,233,74,.5); --shadow:#06142F; --dash:#4D6FA8; --blue:#7C9BFF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0E2654; --grid:#1B3A72; --grid-major:#28508F; --ink:#EAF2FF; --ink-soft:#A9BEDF;
+  --card:#12306A; --card-edge:#CFE0FF; --tape:rgba(255,233,74,.5); --shadow:#06142F; --dash:#4D6FA8; --blue:#7C9BFF; color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;color:var(--ink);font-family:var(--body);font-size:16.5px;line-height:1.55;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:14px 0;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance}
+h2{font-family:var(--display);font-weight:400;font-size:1.55rem;letter-spacing:.01em}
+h3{font-family:var(--body);font-weight:700;font-size:1.1rem}
+p{margin:0}
+.label{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+.hand{font-family:var(--hand);font-size:1.25rem;line-height:1.15;color:var(--red)}
+.hl{background:linear-gradient(transparent 55%, var(--hi) 55% 90%, transparent 90%);color:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hl{background:linear-gradient(transparent 55%, rgba(255,233,74,.35) 55% 90%, transparent 90%)}}
+:root[data-theme="dark"] .hl{background:linear-gradient(transparent 55%, rgba(255,233,74,.35) 55% 90%, transparent 90%)}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mark{display:flex;align-items:center;gap:10px;text-decoration:none}
+.mark svg{width:36px;height:36px}
+.mark span{font-family:var(--mono);font-weight:700;font-size:.85rem;letter-spacing:.08em}
+.jump{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;
+  border:2px solid var(--card-edge);padding:6px 10px;background:var(--card);box-shadow:3px 3px 0 var(--shadow)}
+
+/* hero */
+.hero{display:flex;flex-direction:column;gap:16px}
+.p1{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-weight:700;font-size:.8rem;letter-spacing:.12em;
+  background:var(--ink);color:var(--paper);padding:5px 10px}
+.p1 i{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(184,240,46,.3);animation:blink 1.4s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.hero h1{font-family:var(--display);font-weight:400;font-size:clamp(3rem,15.5vw,5.4rem);line-height:.92;letter-spacing:-.01em;
+  color:var(--ink);text-shadow:4px 4px 0 var(--red)}
+.hero h1 small{display:block;font-family:var(--hand);font-size:clamp(1.5rem,6.5vw,2rem);color:var(--blue);text-shadow:none;letter-spacing:0;margin-bottom:6px;transform:rotate(-2deg);transform-origin:left}
+.hero .lede{font-size:1.12rem;max-width:34ch}
+
+/* character sheet */
+.sheet{position:relative;background:var(--card);border:2.5px solid var(--card-edge);box-shadow:6px 6px 0 var(--shadow);padding:16px 16px 14px;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px}
+.sheet::before{content:"";position:absolute;top:-12px;left:50%;width:84px;height:24px;margin-left:-42px;background:var(--tape);transform:rotate(-3deg)}
+.sheet .row{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sheet .row b{font-weight:700;font-size:1rem;line-height:1.25}
+.sheet .full{grid-column:1/-1}
+.meter{display:flex;gap:3px;margin-top:4px}
+.meter i{flex:1;height:10px;background:var(--blue);border:1.5px solid var(--card-edge)}
+.meter i.off{background:transparent}
+
+/* section heads */
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec-head{display:flex;flex-direction:column;gap:4px}
+.sec-head .row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+/* likes: index cards */
+.likes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.like{position:relative;background:var(--card);border:2px solid var(--card-edge);padding:14px 12px 12px;min-width:0;
+  display:flex;flex-direction:column;gap:6px;box-shadow:4px 4px 0 var(--shadow);
+  background-image:linear-gradient(transparent 33px, var(--red) 33px 34.5px, transparent 34.5px);}
+.like:nth-child(3n+1){transform:rotate(-1.4deg)} .like:nth-child(3n+2){transform:rotate(1deg)} .like:nth-child(3n){transform:rotate(-.4deg)}
+.like .ic{width:26px;height:26px;margin-bottom:6px}
+.like h3{font-size:1rem}
+.like p{font-size:.88rem;color:var(--ink-soft);line-height:1.4}
+.like:last-child:nth-child(odd){grid-column:1/-1}
+.like.todo{background:transparent;background-image:none;border:2px dashed var(--dash);box-shadow:none}
+.like.todo h3{font-family:var(--hand);font-weight:400;font-size:1.35rem;color:var(--ink-soft)}
+
+
+/* Wings of Fire shelf */
+.shelf{margin-top:20px;background:var(--card);border:2px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:14px 12px 12px}
+.shelf-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:12px}
+.shelf-head h3{font-size:1rem}
+.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.book{display:flex;flex-direction:column;gap:5px;color:inherit;text-decoration:none;min-width:0}
+.book img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border:1.5px solid var(--card-edge);box-shadow:3px 3px 0 var(--shadow);background:var(--grid)}
+.book span{font-family:var(--mono,"Space Mono",monospace);font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft)}
+.shelf-note{margin-top:12px;font-size:.88rem;color:var(--ink-soft)}
+/* snapshots: taped photos */
+.snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:6px 4px 0}
+.snap{position:relative;margin:0;background:var(--card);border:2px solid var(--card-edge);padding:8px 8px 10px;box-shadow:4px 4px 0 var(--shadow);min-width:0}
+.snap:nth-child(1){transform:rotate(-2.2deg)} .snap:nth-child(2){transform:rotate(1.8deg);margin-top:18px}
+.snap::before{content:"";position:absolute;top:-11px;left:50%;width:64px;height:20px;margin-left:-32px;background:var(--tape);transform:rotate(4deg);z-index:1}
+.snap img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;object-position:50% 50%;border:1.5px solid var(--card-edge)}
+.snap figcaption{font-family:var(--hand);font-size:1.15rem;line-height:1.1;margin-top:8px;text-align:center}
+/* build nights: landscape taped photos */
+.builds{display:grid;grid-template-columns:1fr;gap:22px;padding:6px 4px 0}
+@media (min-width:640px){.builds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.builds .snap:nth-child(1){transform:rotate(-1.2deg)} .builds .snap:nth-child(2){transform:rotate(1.2deg);margin-top:0}
+.builds .snap img{aspect-ratio:4/3}
+.build-note{margin-top:14px;font-size:.95rem;color:var(--ink-soft)}
+.build-link{margin-top:14px}
+
+/* games: cartridges */
+.game{position:relative;background:var(--card);border:2.5px solid var(--card-edge);box-shadow:6px 6px 0 var(--shadow);display:flex;flex-direction:column}
+.game .top-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:2.5px solid var(--card-edge);
+  font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.status{display:inline-flex;align-items:center;gap:6px}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--lime);border:1.5px solid #14233F}
+.status.soon i{background:var(--hi)}
+.window{position:relative;margin:12px;border:2px solid var(--card-edge);overflow:hidden}
+.q-window{background:#EAF6FF;display:grid;place-items:center;padding:16px 12px 10px}
+.q-window svg{width:min(100%,330px);height:auto;display:block}
+.game .body{padding:2px 14px 16px;display:flex;flex-direction:column;gap:12px}
+.game h3{font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.01em}
+.game p{color:var(--ink-soft)}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--card-edge)}
+.specs div{padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.specs div+div{border-left:2px solid var(--card-edge)}
+.specs b{font-family:var(--display);font-weight:400;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.go{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;font-family:var(--display);font-size:1.05rem;text-decoration:none;
+  background:var(--red);color:#fff;border:2.5px solid #14233F;padding:11px 18px;box-shadow:4px 4px 0 #14233F;transition:transform .12s, box-shadow .12s}
+.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #14233F}
+.go svg{width:16px;height:16px}
+.go-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+.go-row .go{align-self:auto}
+.go-alt{background:var(--card);color:var(--ink);border-color:var(--card-edge);box-shadow:4px 4px 0 var(--shadow)}
+.go-alt:active{box-shadow:1px 1px 0 var(--shadow)}
+.dom{font-family:var(--mono);font-size:.8rem;color:var(--ink-soft)}
+.next{display:flex;flex-direction:column;gap:8px}
+.next ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.next li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:.95rem}
+.next li::before{content:"";width:14px;height:14px;margin-top:4px;border:2px solid var(--card-edge)}
+.next ul.done li::before{background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%2314233F' stroke-width='2.4'/%3E%3C/svg%3E") center/100% no-repeat}
+
+.d-window{height:180px;background:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px, transparent 1px),linear-gradient(90deg, var(--grid) 1px, transparent 1px);background-size:18px 18px}
+.d-window .score{position:absolute;right:8px;top:8px;font-family:var(--mono);font-weight:700;font-size:.8rem;background:var(--ink);color:var(--paper);padding:3px 8px;font-variant-numeric:tabular-nums}
+.d-window .hint{position:absolute;left:10px;bottom:8px;font-family:var(--hand);font-size:1.2rem;color:var(--red)}
+.buddy{position:absolute;width:54px;height:54px;padding:0;border:0;background:none;transition:left .45s cubic-bezier(.3,1.4,.5,1), top .45s cubic-bezier(.3,1.4,.5,1), transform .25s}
+.buddy svg{width:100%;height:100%;overflow:visible}
+.buddy.found{transform:scale(1.3) rotate(-10deg)}
+.pop{position:absolute;font-family:var(--display);color:var(--violet);pointer-events:none;animation:pop .9s ease-out forwards}
+@keyframes pop{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-32px)}}
+
+/* how: flow */
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.flow li{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;padding-bottom:22px}
+.flow li:not(:last-child)::after{content:"";position:absolute;left:27px;top:56px;bottom:0;border-left:2.5px dashed var(--ink-soft)}
+.flow .n{width:56px;height:56px;display:grid;place-items:center;font-family:var(--display);font-size:1.5rem;color:#14233F;border:2.5px solid #14233F;box-shadow:3px 3px 0 var(--shadow)}
+.flow li:nth-child(1) .n{background:var(--hi)} .flow li:nth-child(2) .n{background:#FFB8A6}
+.flow li:nth-child(3) .n{background:#B9C8FF} .flow li:nth-child(4) .n{background:var(--lime)}
+.flow h3{margin:6px 0 2px}
+.flow p{font-size:.95rem;color:var(--ink-soft)}
+
+/* footer */
+.foot{margin-top:28px;border-top:2.5px solid var(--card-edge);padding-block:18px calc(28px + env(safe-area-inset-bottom, 0px));
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.foot .hand{color:var(--blue)}
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Section menu, same as the stats page: a bar along the bottom on phones, a rail beside the page on computers. */
+.secnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--card);border-top:2.5px solid var(--card-edge);box-shadow:0 -3px 0 var(--shadow);
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);overflow:hidden}
+.secnav a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;text-decoration:none;color:var(--ink);border-left:2px solid var(--grid-major);min-width:0}
+.secnav a:first-child{border-left:0}
+.secnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.secnav span{font-family:var(--mono);font-size:.6rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;max-width:100%;overflow:hidden}
+.secnav.many span{font-size:.5rem;letter-spacing:0}
+.secnav.many svg{width:20px;height:20px}
+.secnav a[aria-current="true"]{background:var(--hi);color:#14233F}
+.secnav a:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+section[id]{scroll-margin-top:16px}
+.foot{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px))!important}
+@media (min-width:960px){
+  .secnav.many span{font-size:.6rem;letter-spacing:.04em}
+  .secnav{top:max(24px, env(safe-area-inset-top, 0px));bottom:auto;right:auto;left:calc(50% - 280px - 24px - 104px);width:104px;flex-direction:column;
+    border:2.5px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:0;overflow:visible}
+  .secnav a{flex:none;border-left:0;border-top:2px solid var(--grid-major);padding:12px 4px 10px}
+  .secnav a:first-child{border-top:0}
+  .foot{padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px))!important}
+}
+@media (min-width:960px) and (max-height:620px){.secnav a{padding:7px 4px 6px}.secnav svg{width:18px;height:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="#top" aria-label="Mitchell's Game Room">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="33" height="33" fill="var(--ink)"/>
+        <g fill="var(--lime)"><rect x="7" y="9" width="5" height="18"/><rect x="24" y="9" width="5" height="18"/><rect x="12" y="12" width="4" height="5"/><rect x="20" y="12" width="4" height="5"/><rect x="16" y="16" width="4" height="5"/></g>
+      </svg>
+      <span>GAME ROOM</span>
+    </a>
+    <a class="jump" href="#games">My games ↓</a>
+  </header>
+
+  <section class="hero" id="top" aria-labelledby="hi">
+    <span class="p1"><i></i>PLAYER 1</span>
+    <h1 id="hi"><small>hi, I'm</small>MITCHELL</h1>
+    <p class="lede">I <span class="hl">design games.</span> I dream up the worlds and the rules, sketch them out, and then build them so you can play them.</p>
+
+    <div class="sheet" aria-label="Character sheet">
+      <div class="row"><span class="label">Class</span><b>Game designer</b></div>
+      <div class="row"><span class="label">Games made</span><b>2 so far</b></div>
+      <div class="row"><span class="label">Now building</span><b>Quackers</b></div>
+      <div class="row"><span class="label">Up next</span><b>Digi Friend</b></div>
+      <div class="row full"><span class="label">Special move</span><b>Hiding things where you'd never look</b></div>
+      <div class="row full"><span class="label">Idea power</span>
+        <div class="meter" aria-label="Idea power full"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="likes" aria-labelledby="likes-h">
+    <div class="sec-head">
+      <span class="label">File 01</span>
+      <div class="row"><h2 id="likes-h">Things I like</h2><span class="hand">more coming!</span></div>
+    </div>
+    <div class="likes">
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="7" width="22" height="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="M8 10.5v6M5 13.5h6" stroke="var(--ink)" stroke-width="2.5"/><rect x="16" y="11" width="3" height="3" fill="var(--red)"/><rect x="19" y="14" width="3" height="3" fill="var(--blue)"/></svg>
+        <h3>Making games</h3>
+        <p>Worlds, secrets and stuff to find.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2l3 7 7 .5-5.4 4.6 1.8 7L13 17.3 6.6 21.1l1.8-7L3 9.5 10 9z" fill="var(--hi)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/></svg>
+        <h3>Star Wars</h3>
+        <p>Especially The Mandalorian.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 4h22v4c-3 2-6 2-11 2S5 10 2 8z" fill="var(--red)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><path d="M4 10v12M22 10v12M2 22h22" stroke="var(--ink)" stroke-width="2.5"/></svg>
+        <h3>Theater</h3>
+        <p>Being on stage in a real show.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M10 20V5l12-3v15" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="6.5" cy="20" r="4" fill="var(--blue)" stroke="var(--ink)" stroke-width="2"/><circle cx="18.5" cy="17" r="4" fill="var(--lime)" stroke="var(--ink)" stroke-width="2"/></svg>
+        <h3>Singing</h3>
+        <p>I take voice lessons.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 15c3-1 5-4 6-8 2 3 5 4 8 3l6-5-2 8c-1 4-5 7-10 7H6z" fill="var(--red)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><path d="M9 7l3 6M17 10l-2 5" stroke="var(--ink)" stroke-width="1.8"/><circle cx="20" cy="9" r="1.3" fill="var(--ink)"/></svg>
+        <h3>Wings of Fire</h3>
+        <p>My favorite books. I've read every one more than once.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="3" width="20" height="20" fill="#8B5A2B" stroke="var(--ink)" stroke-width="2"/><rect x="3" y="3" width="20" height="7" fill="#5BBF3A"/><path d="M3 10h4v3H3zM11 10h3v4h-3zM18 10h5v2h-5z" fill="#5BBF3A"/><rect x="8" y="16" width="3" height="3" fill="#6B4220"/><rect x="15" y="14" width="3" height="3" fill="#6B4220"/><rect x="3" y="3" width="20" height="20" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>
+        <h3>Minecraft</h3>
+        <p>Building worlds block by block.</p>
+      </div>
+      <div class="like">
+        <svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><rect x="5" y="4" width="6" height="4" rx="1" fill="var(--red)" stroke="var(--ink)" stroke-width="2"/><rect x="15" y="4" width="6" height="4" rx="1" fill="var(--red)" stroke="var(--ink)" stroke-width="2"/><rect x="2" y="8" width="22" height="14" rx="1.5" fill="var(--red)" stroke="var(--ink)" stroke-width="2"/></svg>
+        <h3>LEGO</h3>
+        <p>Big builds, little bricks.</p>
+      </div>
+    </div>
+    <div class="shelf" aria-labelledby="wof-h">
+      <div class="shelf-head"><h3 id="wof-h">My Wings of Fire shelf</h3><span class="hand">by Tui T. Sutherland</span></div>
+      <div class="books">
+        <a class="book" href="https://tuibooks.com/book/the-dragonet-prophecy/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2020/09/cover_wof_01-1-291x450.jpg" alt="Cover of Wings of Fire: The Dragonet Prophecy" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Book 1</span></a>
+        <a class="book" href="https://tuibooks.com/book/moon-rising/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2021/01/wingsoffire-book6-319x450.jpg" alt="Cover of Wings of Fire: Moon Rising" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Book 6</span></a>
+        <a class="book" href="https://tuibooks.com/book/the-lost-continent/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2021/01/wingsoffire-book11-319x450.jpg" alt="Cover of Wings of Fire: The Lost Continent" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Book 11</span></a>
+        <a class="book" href="https://tuibooks.com/book/the-hybrid-prince/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2026/01/HYBRID-PRINCE-298x450.jpg" alt="Cover of Wings of Fire: The Hybrid Prince" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Book 16</span></a>
+        <a class="book" href="https://tuibooks.com/book/darkstalker/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2021/01/wingsoffire-darkstalker-319x450.jpg" alt="Cover of Wings of Fire: Darkstalker" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Legends</span></a>
+        <a class="book" href="https://tuibooks.com/book/dragonslayer/" target="_blank" rel="noopener"><img src="https://tuibooks.com/wp-content/uploads/2021/01/wingsoffire-dragonslayer-319x450.jpg" alt="Cover of Wings of Fire: Dragonslayer" loading="lazy" width="300" height="450" referrerpolicy="no-referrer"><span>Legends</span></a>
+      </div>
+      <p class="shelf-note">16 books in the main series, plus Legends and the graphic novels. I've read them all, lots of times.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="snaps" aria-labelledby="snaps-h">
+    <div class="sec-head">
+      <span class="label">File 02</span>
+      <h2 id="snaps-h">Snapshots</h2>
+    </div>
+    <div class="snaps">
+      <figure class="snap"><img src="snap-1.jpg" alt="Mitchell and his dad in front of a movie poster" loading="lazy" width="900" height="1200"><figcaption>me and Dad</figcaption></figure>
+      <figure class="snap"><img src="snap-2.jpg" alt="Mitchell and his brother in matching shirts at the movies" loading="lazy" width="900" height="1200"><figcaption>me and my bro</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="sec" id="games" aria-labelledby="games-h">
+    <div class="sec-head">
+      <span class="label">File 03</span>
+      <div class="row"><h2 id="games-h">Games I'm making</h2><span class="hand">2 so far</span></div>
+    </div>
+
+    <article class="game" aria-labelledby="q-h">
+      <div class="top-strip"><span>Game 01</span><span class="status"><i></i>Playable now</span></div>
+      <div class="window q-window" id="qLogo" role="img" aria-label="Quackers logo"></div>
+      <div class="body">
+        <h3 id="q-h">Quackers</h3>
+        <p>A search-and-find game. Ducks are hiding all over each world. Use the arrows to look around, open doors, peek behind things and fill your Duck Log to unlock the next world. Now with eleven worlds, all the way up to Board Game Land and Dusty Antiques, four mini games, and Kingsley's shop where you spend Pond Points.</p>
+        <div class="specs">
+          <div><span class="label">Worlds</span><b>11</b></div>
+          <div><span class="label">Mini games</span><b>4</b></div>
+          <div><span class="label">Ducks</span><b>103</b></div>
+        </div>
+        <div class="go-row">
+          <a class="go" href="https://quackersgame.com" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5 L14 8 L3 14.5 Z" fill="#fff"/></svg>PLAY QUACKERS</a>
+          <a class="go go-alt" href="/quackers/"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>ALL ABOUT QUACKERS</a>
+        </div>
+        <span class="dom">quackersgame.com</span>
+        <a class="dom" href="https://www.instagram.com/quackersgame/" target="_blank" rel="noopener noreferrer">Follow @quackersgame on Instagram →</a>
+        <div class="next">
+          <span class="label">Mini games, playable now</span>
+          <ul class="done">
+            <li>Egg Guard</li>
+            <li>Scrap Hunt</li>
+            <li>Sandwich Snatch</li>
+            <li>Platypus Jump</li>
+          </ul>
+          <span class="label">On my to-do list</span>
+          <ul>
+            <li>Mr. Crow's giant duck-finding robot</li>
+            <li>Special ducks for the Duck Detector</li>
+            <li>Holiday ducks every month</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="game" aria-labelledby="d-h">
+      <div class="top-strip"><span>Game 02</span><span class="status soon"><i></i>In the lab</span></div>
+      <div class="window d-window" id="board">
+        <span class="score" id="score" aria-live="polite">0 PTS</span>
+        <button class="buddy" id="buddy" type="button" aria-label="Catch Digi Friend"></button>
+        <span class="hint" id="hint">psst... tap me!</span>
+      </div>
+      <div class="body">
+        <h3 id="d-h">Digi Friend</h3>
+        <p>You draw your own little buddy. It sneaks onto your screen and hides, and you have to catch it for points. Miss it and it hides somewhere easier next time. Spend points on harder challenges, like fake buddies to dodge.</p>
+        <span class="hand">this is just a sneak peek. try catching it!</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="sec" id="builds" aria-labelledby="builds-h">
+    <div class="sec-head">
+      <span class="label">File 04</span>
+      <h2 id="builds-h">Build nights</h2>
+    </div>
+    <div class="builds">
+      <figure class="snap"><img src="build-1.jpg" alt="Mitchell and his dad at the table building Quackers on a laptop" loading="lazy" width="1200" height="900"><figcaption>building with Dad</figcaption></figure>
+      <figure class="snap"><img src="build-2.jpg" alt="Mitchell pointing at the screen to show his dad what to change" loading="lazy" width="1200" height="900"><figcaption>showing Dad my idea</figcaption></figure>
+    </div>
+    <p class="build-note">This is where Quackers gets made, one idea at a time.</p>
+    <div class="go-row build-link"><a class="go go-alt" href="https://quackersgame.com/build-nights/" target="_blank" rel="noopener">FAMILY BUILD NIGHTS<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4 12.5 8 8.5 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg></a></div>
+  </section>
+
+  <section class="sec" id="how" aria-labelledby="how-h">
+    <div class="sec-head">
+      <span class="label">File 05</span>
+      <h2 id="how-h">How I make a game</h2>
+    </div>
+    <ol class="flow">
+      <li><span class="n">1</span><div><h3>Dream it up</h3><p>I say the idea out loud: the worlds, the rules, what you're trying to find.</p></div></li>
+      <li><span class="n">2</span><div><h3>Sketch and plan</h3><p>I figure out how it looks and works. My dad asks me lots of questions to make it better.</p></div></li>
+      <li><span class="n">3</span><div><h3>Build it</h3><p>My dad and I build it together with AI, so my ideas turn into a real game fast.</p></div></li>
+      <li><span class="n">4</span><div><h3>Play-test it</h3><p>I play it, find what's too easy or too hard, and we fix it. Then on to the next idea.</p></div></li>
+    </ol>
+  </section>
+
+  <footer class="foot">
+    <span class="label">Mitchell's Game Room</span>
+    <span class="hand">made by me, with help from Dad</span>
+  </footer>
+</div>
+
+<nav class="secnav" id="secnav" aria-label="Sections">
+  <a href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4.5 4.5-6.5 8-6.5s6.5 2 8 6.5"/></svg><span>Me</span></a>
+  <a href="#likes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></svg><span>Likes</span></a>
+  <a href="#snaps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Snaps</span></a>
+  <a href="#games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r=".9"/><circle cx="18" cy="13.8" r=".9"/></svg><span>Games</span></a>
+  <a href="#how"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5"/><path d="M4 20V5"/></svg><span>How</span></a>
+</nav>
+<script>
+/* Section menu: highlight the section you're reading. Links are plain anchors. */
+(function(){
+  var nav=document.getElementById("secnav"); if(!nav) return;
+  var links=[].slice.call(nav.querySelectorAll("a[href^='#']")), map={};
+  links.forEach(function(a){ var el=document.getElementById(a.getAttribute("href").slice(1)); if(el) map[el.id]=a; });
+  function mark(id){ links.forEach(function(a){ if(a===map[id]) a.setAttribute("aria-current","true"); else a.removeAttribute("aria-current"); }); }
+  if(!("IntersectionObserver" in window)) return;
+  var seen={};
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ seen[e.target.id]=e.isIntersecting; });
+    var ids=Object.keys(map), cur=null;
+    for(var i=0;i<ids.length;i++){ if(seen[ids[i]]){ cur=ids[i]; break; } }
+    if(cur) mark(cur);
+  },{rootMargin:"-30% 0px -60% 0px"});
+  Object.keys(map).forEach(function(id){ io.observe(document.getElementById(id)); });
+  var first=Object.keys(map)[0]; if(first) mark(first);
+})();
+</script>
+
+<script>
+/* Quackers brand art. Shared by the brand guide and the game.
+   mascot(opts) -> SVG markup for viewBox "0 0 120 100" (the explorer duck, outlined).
+   logo(opts)   -> full <svg> for the Quackers wordmark (viewBox 0 0 640 210).
+   Colours come from BRAND so the guide, game and SVG files always match. */
+var BRAND = {
+  ink:"#173A5E", duck:"#FFCB2F", duckDeep:"#F0A500", beak:"#FF8A3D", pond:"#2387D9",
+  puddle:"#8FD0FF", lily:"#3FB86A", bubble:"#FF6FA6", sky:"#EAF6FF", cloud:"#FFFFFF", cheek:"#FF8FB1"
+};
+
+function mascot(o){
+  o = o || {};
+  var B = BRAND, ink = o.ink || B.ink, body = o.body || B.duck, wing = o.wing || B.duckDeep,
+      beak = o.beak || B.beak, sw = o.stroke || 3, eye = o.eye || "open", hat = o.hat === undefined ? "boat" : o.hat;
+  var S = 'stroke="'+ink+'" stroke-width="'+sw+'" stroke-linejoin="round" stroke-linecap="round"';
+  var eyes = {
+    open: '<circle cx="89" cy="34" r="4.8" fill="'+ink+'"/><circle cx="90.7" cy="32.3" r="1.7" fill="#fff"/>',
+    happy:'<path d="M84.5 36 Q89 29.5 93.5 36" fill="none" '+S+'/>',
+    wow:  '<circle cx="89" cy="34" r="6.4" fill="#fff" '+S+'/><circle cx="89.6" cy="34.4" r="3.6" fill="'+ink+'"/><circle cx="90.8" cy="33" r="1.2" fill="#fff"/>',
+    sneaky:'<circle cx="89" cy="35" r="4.6" fill="'+ink+'"/><circle cx="90.5" cy="34.6" r="1.4" fill="#fff"/><path d="M83 34.5 Q89 26.5 95 34.5 Z" fill="'+body+'" '+S+'/>',
+    sleepy:'<path d="M84.5 34 Q89 38.5 93.5 34" fill="none" '+S+'/>',
+    none:''
+  };
+  var flat = !!o.flat;
+  var hats = {
+    boat:'<path d="M63 23 L81.5 2.5 L100 23 Z" fill="#fff" '+S+'/><rect x="61" y="19" width="41.5" height="7" rx="3.5" fill="'+B.pond+'" '+S+'/>',
+    crown:'<path d="M68 21 L69 6 L76 13 L82 3 L88 13 L95 6 L96 21 Z" fill="#FFE070" '+S+'/><circle cx="82" cy="15" r="2.4" fill="'+B.bubble+'"/>',
+    mask:'',
+    none:''
+  };
+  var extra = "";
+  if(o.mask) extra += '<path d="M66 33 Q85 25 103 31 L103.5 40 Q85 35 64 42 Z" fill="'+ink+'"/>';
+  var spots = o.spots ? '<g fill="'+o.spots+'"><circle cx="40" cy="70" r="5"/><circle cx="58" cy="78" r="4"/><circle cx="70" cy="56" r="3.5"/><circle cx="76" cy="44" r="3.2"/><circle cx="30" cy="58" r="3"/></g>' : "";
+  return ''+
+    '<path d="M27 58 Q10 52 7 34 Q21 39 34 46 Z" fill="'+body+'" '+S+'/>'+
+    '<ellipse cx="55" cy="64" rx="37" ry="25" fill="'+body+'" '+S+'/>'+
+    spots+
+    '<path d="M36 63 Q51 47 70 60 Q60 77 40 71 Z" fill="'+wing+'" '+S+'/>'+
+    '<circle cx="82" cy="39" r="21" fill="'+body+'" '+S+'/>'+
+    (flat ? '' : '<ellipse cx="73" cy="28" rx="5.5" ry="2.6" fill="#fff" opacity=".6" transform="rotate(-28 73 28)"/>'+
+    '<ellipse cx="33" cy="54" rx="9" ry="3" fill="#fff" opacity=".45" transform="rotate(-18 33 54)"/>')+
+    '<path d="M100 40 Q115 37 117 44 Q111 52 100 50 Z" fill="'+beak+'" '+S+'/>'+
+    '<path d="M102 45.6 L113.5 45" fill="none" stroke="'+ink+'" stroke-width="2" stroke-linecap="round"/>'+
+    (o.mask ? extra : flat ? '' : '<circle cx="91" cy="47.5" r="4.5" fill="'+B.cheek+'" opacity=".7"/>')+
+    (eye in eyes ? eyes[eye] : eyes.open)+
+    (hats[hat] || "")+
+    (eye==="sleepy" ? '<text x="104" y="22" font-family="Patrick Hand, cursive" font-size="14" fill="'+ink+'">z</text><text x="111" y="12" font-family="Patrick Hand, cursive" font-size="10" fill="'+ink+'">z</text>' : "");
+}
+
+function logo(o){
+  o = o || {};
+  var B = BRAND, id = o.id || "q";
+  var dy = "0 -6 10 -9 10 -9 8", rot = "-6 4 -3 5 -4 3 -5";
+  var t = 'x="204" y="150" dy="'+dy+'" rotate="'+rot+'" textLength="414" lengthAdjust="spacing"';
+  var font = 'font-family="Grandstander, \'Baloo 2\', \'Arial Rounded MT Bold\', sans-serif" font-weight="900" font-size="112"';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" role="img" aria-label="Quackers"'+(o.cls?' class="'+o.cls+'"':'')+'>'+
+    '<defs><linearGradient id="'+id+'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE066"/><stop offset=".55" stop-color="'+B.duck+'"/><stop offset="1" stop-color="#FFA91F"/></linearGradient></defs>'+
+    '<g fill="none" stroke="'+B.puddle+'" stroke-width="6" stroke-linecap="round" class="ripple">'+
+      '<path d="M34 190 q16 -9 32 0 t32 0 t32 0"/><path d="M210 194 q18 -9 36 0 t36 0 t36 0 t36 0"/><path d="M470 190 q16 -9 32 0 t32 0 t32 0"/></g>'+
+    '<g class="logo-duck"><g transform="translate(57.6 66) scale(.62)">'+mascot({eye:o.eye||"open"})+'</g></g>'+
+    '<circle cx="96" cy="100" r="58" fill="none" stroke="'+B.ink+'" stroke-width="34"/>'+
+    '<circle cx="96" cy="100" r="58" fill="none" stroke="#fff" stroke-width="26"/>'+
+    '<circle cx="96" cy="100" r="58" fill="none" stroke="'+B.beak+'" stroke-width="26" stroke-dasharray="36 55.1" stroke-dashoffset="18" transform="rotate(-45 96 100)"/>'+
+    '<path d="M136 140 Q152 166 190 172" fill="none" stroke="'+B.ink+'" stroke-width="24" stroke-linecap="round"/>'+
+    '<path d="M136 140 Q152 166 190 172" fill="none" stroke="'+B.pond+'" stroke-width="15" stroke-linecap="round"/>'+
+    '<g '+font+'>'+
+      '<text '+t+' fill="'+B.ink+'" stroke="'+B.ink+'" stroke-width="24" stroke-linejoin="round">uackers</text>'+
+      '<text '+t+' fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round">uackers</text>'+
+      '<text '+t+' fill="url(#'+id+'g)">uackers</text>'+
+    '</g></svg>';
+}
+if (typeof module !== "undefined") module.exports = { BRAND: BRAND, mascot: mascot, logo: logo };
+
+(function(){
+  var q=document.getElementById("qLogo");
+  if(q && typeof logo==="function") q.innerHTML=logo({id:"ql"});
+
+  // Digi Friend sneak peek: a doodle buddy that hops to a new spot when caught.
+  var board=document.getElementById("board"), buddy=document.getElementById("buddy"),
+      score=document.getElementById("score"), hint=document.getElementById("hint"), pts=0;
+  buddy.innerHTML='<svg viewBox="0 0 54 54"><path d="M27 6 C40 5 48 15 47 27 C46 40 38 48 27 48 C14 48 7 40 7 28 C7 15 14 7 27 6 Z" fill="#7A4DFF" stroke="#14233F" stroke-width="2.5" stroke-linejoin="round"/>'+
+    '<path d="M17 9 L13 1 M37 9 L42 2" stroke="#14233F" stroke-width="2.5" stroke-linecap="round"/><rect x="10" y="-2" width="6" height="6" fill="#B8F02E" stroke="#14233F" stroke-width="2"/><rect x="39" y="-1" width="6" height="6" fill="#FF5A36" stroke="#14233F" stroke-width="2"/>'+
+    '<rect x="14" y="19" width="10" height="11" fill="#fff" stroke="#14233F" stroke-width="2.2"/><rect x="30" y="19" width="10" height="11" fill="#fff" stroke="#14233F" stroke-width="2.2"/>'+
+    '<rect x="18" y="23" width="4.5" height="5" fill="#14233F"/><rect x="34" y="23" width="4.5" height="5" fill="#14233F"/>'+
+    '<path d="M19 37 h16" stroke="#14233F" stroke-width="2.8" stroke-linecap="square"/><path d="M19 37 v3 M35 37 v3" stroke="#14233F" stroke-width="2.5"/></svg>';
+  function place(first){
+    var w=board.clientWidth||300, h=board.clientHeight||180;
+    var x = first ? w*0.58 : 8 + Math.random()*Math.max(10, w-70);
+    var y = first ? 52 : 30 + Math.random()*Math.max(10, h-30-80);
+    buddy.style.left=x+"px"; buddy.style.top=y+"px";
+  }
+  place(true);
+  buddy.addEventListener("click", function(){
+    pts+=10; score.textContent=pts+" PTS";
+    var p=document.createElement("span"); p.className="pop"; p.textContent="+10";
+    p.style.left=buddy.style.left; p.style.top=buddy.style.top; board.appendChild(p);
+    setTimeout(function(){ p.remove(); }, 950);
+    hint.textContent = pts>=50 ? "so fast! the real game is coming" : "you got me! bet you can't again";
+    buddy.classList.add("found");
+    setTimeout(function(){ buddy.classList.remove("found"); place(false); }, 200);
+  });
+})();
+</script>
+
+</body>
+</html>

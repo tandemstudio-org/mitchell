@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>The Engine Room · How Quackers works</title>
+<meta name="description" content="A look behind the curtain at how the Quackers game is built: the front end, the three Workers, the database, and the privacy and safety rules around them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Lexend:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Gochi+Hand&display=swap">
+<style>
+/* Layout: the Game Room's designer's notebook (graph paper light, blueprint dark), one phone-width column of numbered chapters.
+   Diagrams, cards and code sit on taped index cards with hard offset shadows. Colors and type match the home page and the Quackers page. */
+:root{
+  --paper:#F4F7FB; --grid:#D3E1EF; --grid-major:#B9CDE2; --ink:#14233F; --ink-soft:#4A5D7A; --ink-faint:#5E7190;
+  --card:#FFFFFF; --card-2:#EEF4FA; --card-edge:#14233F; --tape:rgba(255,233,74,.75); --shadow:#14233F; --rule:#B9CDE2; --dash:#9FB3CB;
+  --red:#FF5A36; --blue:#2F5BFF; --lime:#B8F02E; --hi:#FFE94A; --violet:#7A4DFF;
+  /* diagram roles: edge = the Workers and requests, data = the database, accent = the game, warn = limits and alerts */
+  --accent:#C2410C; --accent-soft:#FFE7A3; --edge:#2F5BFF; --edge-soft:#DCE5FF; --data:#2D7A1E; --data-soft:#E2F7C2;
+  --warn:#C0263A; --warn-soft:#FFD9D2;
+  --code-bg:#14233F; --code-fg:#EAF2FF; --code-key:#FFE94A; --code-str:#B8F02E; --code-com:#A9BEDF;
+  --display:"Bungee","Arial Black",Impact,system-ui,sans-serif;
+  --sans:"Lexend","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Space Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --hand:"Gochi Hand","Bradley Hand","Segoe Print",cursive;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0E2654; --grid:#1B3A72; --grid-major:#28508F; --ink:#EAF2FF; --ink-soft:#A9BEDF; --ink-faint:#8FA6CC;
+  --card:#12306A; --card-2:#183B7A; --card-edge:#CFE0FF; --tape:rgba(255,233,74,.5); --shadow:#06142F; --rule:#28508F; --dash:#4D6FA8; --blue:#7C9BFF;
+  --accent:#FFB547; --accent-soft:#3B3A2A; --edge:#8FB0FF; --edge-soft:#1D3F86; --data:#B8F02E; --data-soft:#1E4A3A;
+  --warn:#FF8A80; --warn-soft:#4A2440; --code-bg:#06142F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0E2654; --grid:#1B3A72; --grid-major:#28508F; --ink:#EAF2FF; --ink-soft:#A9BEDF; --ink-faint:#8FA6CC;
+  --card:#12306A; --card-2:#183B7A; --card-edge:#CFE0FF; --tape:rgba(255,233,74,.5); --shadow:#06142F; --rule:#28508F; --dash:#4D6FA8; --blue:#7C9BFF;
+  --accent:#FFB547; --accent-soft:#3B3A2A; --edge:#8FB0FF; --edge-soft:#1D3F86; --data:#B8F02E; --data-soft:#1E4A3A;
+  --warn:#FF8A80; --warn-soft:#4A2440; --code-bg:#06142F; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--paper)}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;color:var(--ink);font-family:var(--sans);font-size:16.5px;line-height:1.6;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:14px 0;overflow-x:hidden}
+.wrap{max-width:560px;margin:0 auto}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+b{font-weight:700}
+code{font-family:var(--mono);font-size:.82em;background:var(--card-2);border:1.5px solid var(--dash);padding:.02em .32em;white-space:nowrap}
+pre code{background:none;border:0;padding:0;white-space:pre;font-size:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.label{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
+.mark{display:flex;align-items:center;gap:10px;text-decoration:none}
+.mark svg{width:36px;height:36px}
+.mark span{font-family:var(--mono);font-weight:700;font-size:.85rem;letter-spacing:.08em}
+.jump{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;
+  border:2px solid var(--card-edge);padding:6px 10px;background:var(--card);box-shadow:3px 3px 0 var(--shadow)}
+
+/* hero */
+header.hero{display:grid;gap:16px;padding-bottom:8px}
+.eyebrow{align-self:start;justify-self:start;display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;
+  background:var(--ink);color:var(--paper);padding:5px 10px}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(184,240,46,.3)}
+.hero h1{font-family:var(--display);font-weight:400;font-size:clamp(2.1rem,9.5vw,3.3rem);line-height:.98;letter-spacing:0;text-shadow:3px 3px 0 var(--red)}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.lede{font-size:1.06rem;color:var(--ink)}
+.facts{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;background:var(--card);border:2.5px solid var(--card-edge);box-shadow:6px 6px 0 var(--shadow);margin:10px 0 0}
+.facts::before{content:"";position:absolute;top:-12px;left:50%;width:84px;height:24px;margin-left:-42px;background:var(--tape);transform:rotate(-3deg)}
+.facts div{padding:10px 12px;border-top:2px solid var(--rule);min-width:0}
+.facts div:nth-child(-n+2){border-top:0}
+.facts div:nth-child(even){border-left:2px solid var(--rule)}
+.facts div:last-child:nth-child(odd){grid-column:1/-1}
+.facts dt{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.facts dd{margin:2px 0 0;font-weight:700;font-size:.98rem;line-height:1.3}
+
+/* chapters */
+section.ch{padding:52px 0 4px;display:grid;gap:20px;min-width:0}
+.ch-head{display:grid;gap:8px}
+.num{justify-self:start;font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)}
+.num::before{content:"File "}
+.ch h2{font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.01em;line-height:1.1}
+.ch-head p{color:var(--ink-soft);font-size:1.02rem}
+.prose{display:grid;gap:14px;min-width:0}
+.split{display:grid;gap:24px;align-items:start;min-width:0}
+figure{position:relative;margin:0;background:var(--card);border:2px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:16px 14px 12px;display:grid;gap:10px;min-width:0}
+figure::before{content:"";position:absolute;top:-11px;left:50%;width:64px;height:20px;margin-left:-32px;background:var(--tape);transform:rotate(3deg)}
+figcaption{font-family:var(--hand);font-size:1.2rem;line-height:1.15;color:var(--red);text-align:center}
+svg{display:block;width:100%;height:auto;max-width:520px;margin:0 auto}
+
+/* svg styles */
+.n-box{fill:var(--card-2);stroke:var(--card-edge);stroke-width:1.6}
+.n-edge{fill:var(--edge-soft);stroke:var(--edge);stroke-width:1.8}
+.n-data{fill:var(--data-soft);stroke:var(--data);stroke-width:1.8}
+.n-acc{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}
+.n-warn{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.8}
+.t1{fill:var(--ink);font:700 14px var(--sans)}
+.t2{fill:var(--ink-soft);font:400 12.5px var(--sans)}
+.t3{fill:var(--ink-faint);font:700 11px var(--mono);letter-spacing:.06em}
+.tm{fill:var(--ink-soft);font:400 11.5px var(--mono)}
+.wire{stroke:var(--ink-faint);stroke-width:1.8;fill:none}
+.wire.e{stroke:var(--edge)}.wire.d{stroke:var(--data)}.wire.a{stroke:var(--accent)}.wire.w{stroke:var(--warn)}
+.dash{stroke-dasharray:5 4}
+.lane{stroke:var(--dash);stroke-width:1.2;stroke-dasharray:3 5;fill:none}
+.ah{fill:var(--ink-faint)}.ah.e{fill:var(--edge)}.ah.d{fill:var(--data)}.ah.a{fill:var(--accent)}.ah.w{fill:var(--warn)}
+.dot-a{fill:var(--accent)}.dot-e{fill:var(--edge)}
+.bar{fill:var(--edge)}.bar.l{fill:var(--warn)}
+
+/* code */
+pre{margin:0;background:var(--code-bg);color:var(--code-fg);border:2px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:14px 16px;overflow-x:auto;font:12.5px/1.6 var(--mono)}
+pre .k{color:var(--code-key)}pre .s{color:var(--code-str)}pre .c{color:var(--code-com)}
+.codecap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:-6px}
+
+/* cards & tables */
+.grid3{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:2px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:14px 14px 13px;display:grid;gap:8px;align-content:start;
+  background-image:linear-gradient(transparent 38px, var(--red) 38px 39.5px, transparent 39.5px)}
+.card:nth-child(3n+1){transform:rotate(-.6deg)} .card:nth-child(3n+2){transform:rotate(.5deg)}
+.card h3{font-size:1.05rem}
+.card p{color:var(--ink-soft);font-size:.95rem}
+.tag{justify-self:start;font-family:var(--mono);font-size:.64rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border:1.5px solid #14233F;color:#14233F}
+.tag.e{background:#B9C8FF}.tag.d{background:var(--lime)}.tag.a{background:var(--hi)}.tag.w{background:#FFB8A6}
+.tblwrap{overflow-x:auto;border:2px solid var(--card-edge);background:var(--card);box-shadow:4px 4px 0 var(--shadow)}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.tbl th,.tbl td{text-align:left;padding:10px 12px;border-bottom:2px solid var(--rule);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl th{font-family:var(--mono);font-size:.66rem;font-weight:700;color:var(--paper);text-transform:uppercase;letter-spacing:.1em;background:var(--ink)}
+.tbl td{color:var(--ink-soft)}
+.tbl td:first-child{color:var(--ink);font-weight:700}
+.tbl td.m{font-family:var(--mono);font-size:.82rem;white-space:nowrap}
+
+/* tables of the database */
+.vault{display:grid;gap:16px}
+.zone{padding:14px;display:grid;gap:10px;align-content:start;border:2px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow)}
+.zone.p{background:var(--edge-soft)}
+.zone.t{background:var(--data-soft)}
+.zone.h{background:var(--card-2)}
+.zone h3{font-family:var(--display);font-weight:400;font-size:1.1rem}
+.zone > p{font-size:.92rem;color:var(--ink-soft)}
+.chips{display:grid;gap:8px}
+.chip{background:var(--card);border:1.5px solid var(--card-edge);padding:8px 11px;display:grid;gap:2px}
+.chip b{font-family:var(--mono);font-weight:700;font-size:.82rem}
+.chip span{font-size:.86rem;color:var(--ink-soft);line-height:1.45}
+
+/* timeline */
+.tl{list-style:none;margin:0 0 0 10px;padding:0;display:grid;border-left:2.5px dashed var(--ink-soft)}
+.tl li{position:relative;padding:0 0 20px 24px}
+.tl li::before{content:"";position:absolute;left:-10px;top:5px;width:14px;height:14px;background:var(--lime);border:2px solid #14233F;box-shadow:2px 2px 0 var(--shadow)}
+.tl li:last-child{padding-bottom:0}
+.tl .when{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.tl p{font-size:.95rem;color:var(--ink-soft)}
+
+.callout{border:2px dashed var(--dash);background:var(--card);padding:14px 16px;color:var(--ink-soft);font-size:.95rem}
+.callout b{color:var(--ink)}
+
+footer.foot{margin-top:56px;border-top:2.5px solid var(--card-edge);padding-block:18px calc(28px + env(safe-area-inset-bottom, 0px));color:var(--ink-soft);font-size:.92rem;display:grid;gap:8px}
+footer.foot a{font-weight:700}
+footer.foot .hand{font-family:var(--hand);font-size:1.25rem;color:var(--blue)}
+/* Section menu, same as the stats page: a bar along the bottom on phones, a rail beside the page on computers. */
+.secnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--card);border-top:2.5px solid var(--card-edge);box-shadow:0 -3px 0 var(--shadow);
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);overflow:hidden}
+.secnav a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;text-decoration:none;color:var(--ink);border-left:2px solid var(--grid-major);min-width:0}
+.secnav a:first-child{border-left:0}
+.secnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.secnav span{font-family:var(--mono);font-size:.6rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;max-width:100%;overflow:hidden}
+.secnav.many span{font-size:.5rem;letter-spacing:0}
+.secnav.many svg{width:20px;height:20px}
+.secnav a[aria-current="true"]{background:var(--hi);color:#14233F}
+.secnav a:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+section[id]{scroll-margin-top:16px}
+.foot{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px))!important}
+@media (min-width:960px){
+  .secnav.many span{font-size:.6rem;letter-spacing:.04em}
+  .secnav{top:max(24px, env(safe-area-inset-top, 0px));bottom:auto;right:auto;left:calc(50% - 280px - 24px - 104px);width:104px;flex-direction:column;
+    border:2.5px solid var(--card-edge);box-shadow:4px 4px 0 var(--shadow);padding:0;overflow:visible}
+  .secnav a{flex:none;border-left:0;border-top:2px solid var(--grid-major);padding:12px 4px 10px}
+  .secnav a:first-child{border-top:0}
+  .foot{padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px))!important}
+}
+@media (min-width:960px) and (max-height:620px){.secnav a{padding:7px 4px 6px}.secnav svg{width:18px;height:18px}}
+</style>
+</head>
+<body>
+
+
+<main class="wrap">
+
+<header class="top">
+  <a class="mark" href="/" aria-label="Back to Mitchell's Game Room">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="33" height="33" fill="var(--ink)"/>
+      <g fill="var(--lime)"><rect x="7" y="9" width="5" height="18"/><rect x="24" y="9" width="5" height="18"/><rect x="12" y="12" width="4" height="5"/><rect x="20" y="12" width="4" height="5"/><rect x="16" y="16" width="4" height="5"/></g>
+    </svg>
+    <span>GAME ROOM</span>
+  </a>
+  <a class="jump" href="/quackers/">← Quackers</a>
+</header>
+
+<header class="hero">
+  <div class="eyebrow">The Engine Room</div>
+  <h1>How <em>Quackers</em> works, behind the curtain</h1>
+  <p class="lede">Quackers is a duck-finding game that Mitchell designs and builds with his dad. On the surface it's hidden ducks, worlds and mini games. Underneath, it's a small but real web system: a static front end, a serverless API split into three small programs, and a database with strict rules about what it keeps. This page walks through all of it.</p>
+  <dl class="facts">
+    <div><dt>Front end</dt><dd>Plain HTML, CSS, JS</dd></div>
+    <div><dt>Hosting</dt><dd>GitHub Pages</dd></div>
+    <div><dt>API</dt><dd>3 Cloudflare Workers</dd></div>
+    <div><dt>Database</dt><dd>Cloudflare D1 (SQLite)</dd></div>
+    <div><dt>Cost to run</dt><dd>Free plan</dd></div>
+  </dl>
+</header>
+
+<!-- 01 MAP -->
+<section class="ch" id="map">
+  <div class="ch-head">
+    <span class="num">01</span>
+    <h2>The map: three parts, two jobs</h2>
+    <p>Almost every app online splits into the same pieces: what you see, the code that answers questions, and the place where answers are stored.</p>
+  </div>
+  <div class="split">
+    <div class="prose">
+      <p><b>The front end</b> is the game itself. GitHub Pages hands your browser a set of files once, and from then on the game runs entirely on your device. Your progress is saved right there too, in the browser's local storage.</p>
+      <p><b>The Workers</b> are small programs that run on Cloudflare's network, close to wherever the player is. Each one only wakes up when a request arrives, does its job in a few milliseconds, and goes back to sleep. That's what "serverless" means: no computer of ours sitting there waiting. Quackers has three, and each has one job: <code>quackers-api</code> answers the game, <code>quackers-words</code> checks words, and <code>quackers-stats</code> runs the grown-ups' stats page.</p>
+      <p><b>D1</b> is the database. It's SQLite, the same database engine that's inside most phones, run by Cloudflare. Only the Workers can reach it. The game never touches the database directly.</p>
+      <p>Notice the two separate jobs. Delivering the game is one job (GitHub). Shared things like the leaderboard and the Idea Box are another (Cloudflare). If the second one is down, the game still plays.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 420 612" role="img" aria-labelledby="map-t">
+        <title id="map-t">System map. The code repository publishes to GitHub Pages, which sends the game to the browser. The browser sends requests to the game Worker, quackers-api. That Worker asks the private quackers-words Worker to check names and ideas. A separate quackers-stats Worker serves the grown-ups' stats page. Both quackers-api and quackers-stats read and write the D1 database.</title>
+        <defs>
+          <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="me" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah e" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="md" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah d" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="t3" x="20" y="22">DELIVERY</text>
+        <rect class="n-box" x="20" y="34" width="175" height="76" rx="10"/>
+        <text class="t1" x="36" y="62">Code repository</text>
+        <text class="t2" x="36" y="82">src/ + build script</text>
+        <text class="t2" x="36" y="99">open source on GitHub</text>
+        <rect class="n-box" x="225" y="34" width="175" height="76" rx="10"/>
+        <text class="t1" x="241" y="62">GitHub Pages</text>
+        <text class="t2" x="241" y="82">serves the built game</text>
+        <text class="t2" x="241" y="99">at quackersgame.com</text>
+        <path class="wire" d="M195 72H222" marker-end="url(#m)"/>
+        <path class="wire dash" d="M312 110V179" marker-end="url(#m)"/>
+        <text class="t2" x="322" y="150">files, once</text>
+
+        <text class="t3" x="20" y="170">ON YOUR DEVICE</text>
+        <rect class="n-acc" x="20" y="182" width="380" height="96" rx="12"/>
+        <text class="t1" x="38" y="211">Browser: the game</text>
+        <text class="t2" x="38" y="232">worlds, ducks, mini games, shop</text>
+        <text class="t2" x="38" y="250">saves your progress in local storage</text>
+        <text class="t2" x="38" y="268">keeps a small queue of stats to send</text>
+
+        <path class="wire e" d="M100 278V351" marker-end="url(#me)"/>
+        <path class="wire e dash" d="M130 354V281" marker-end="url(#me)"/>
+        <text class="t2" x="144" y="311">HTTPS + JSON</text>
+        <text class="t2" x="144" y="328">request, then reply</text>
+
+        <text class="t3" x="300" y="344">CLOUDFLARE</text>
+        <rect class="n-edge" x="20" y="354" width="222" height="84" rx="12"/>
+        <text class="t1" x="36" y="381">Worker: quackers-api</text>
+        <text class="t2" x="36" y="401">the game's front door</text>
+        <text class="t2" x="36" y="419">checks every request</text>
+
+        <path class="wire e" d="M242 390H259" marker-end="url(#me)"/>
+        <rect class="n-box" x="262" y="354" width="138" height="84" rx="12"/>
+        <text class="t1" x="276" y="381">quackers-words</text>
+        <text class="t2" x="276" y="401">checks names, ideas</text>
+        <text class="t2" x="276" y="419">no public address</text>
+
+        <rect class="n-box" x="262" y="462" width="138" height="62" rx="12"/>
+        <text class="t1" x="276" y="488">quackers-stats</text>
+        <text class="t2" x="276" y="508">grown-ups only</text>
+
+        <path class="wire d" d="M100 438V545" marker-end="url(#md)"/>
+        <path class="wire d dash" d="M130 548V441" marker-end="url(#md)"/>
+        <text class="t2" x="144" y="486">SQL, in batches</text>
+        <path class="wire d" d="M331 524V545" marker-end="url(#md)"/>
+        <rect class="n-data" x="20" y="548" width="380" height="56" rx="12"/>
+        <text class="t1" x="38" y="573">D1 database: quackers</text>
+        <text class="t2" x="38" y="592">reachable only by the Workers</text>
+      </svg>
+      <figcaption>Solid arrows are requests, dashed ones are replies. The word checker has no address on the internet at all.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 02 FRONT END -->
+<section class="ch" id="front">
+  <div class="ch-head">
+    <span class="num">02</span>
+    <h2>The front end: one file, built from many</h2>
+    <p>No framework, no app store, no install step. The whole game ships as a single web page.</p>
+  </div>
+  <div class="split flip">
+    <div class="prose">
+      <p>While it's being built, the game lives in about 30 small source files: one per world (yard, manor, sea, snow, theater, city, mall, space), one for the mini games, one for the leaderboard and Idea Box, the art, the styles, and so on. Small files are easier to change without breaking something else.</p>
+      <p>A short Python script, <code>build.py</code>, stitches them into one <code>index.html</code> of roughly 350 KB. That's the file GitHub Pages serves. One file means one download, and the game is ready.</p>
+      <p>Because it's a web app with a manifest, you can add it to a phone's home screen and it opens full screen like a real app.</p>
+      <p>Your save game never leaves your device. The browser keeps which ducks you found, your Pond Points and your settings in local storage. The server only gets a summary for stats and the leaderboard, and the game never waits for it. If the network is gone, you keep playing.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 420 310" role="img" aria-labelledby="build-t">
+        <title id="build-t">Build step. Many source files go into build.py, which outputs a single index.html.</title>
+        <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah a" d="M0 0L10 5L0 10z"/></marker></defs>
+        <text class="t3" x="20" y="22">src/</text>
+        <rect class="n-box" x="20" y="34" width="120" height="28" rx="6"/><text class="tm" x="32" y="53">yard.js</text>
+        <rect class="n-box" x="20" y="68" width="120" height="28" rx="6"/><text class="tm" x="32" y="87">sea.js</text>
+        <rect class="n-box" x="20" y="102" width="120" height="28" rx="6"/><text class="tm" x="32" y="121">space.js</text>
+        <rect class="n-box" x="20" y="136" width="120" height="28" rx="6"/><text class="tm" x="32" y="155">mini.js</text>
+        <rect class="n-box" x="20" y="170" width="120" height="28" rx="6"/><text class="tm" x="32" y="189">social.js</text>
+        <rect class="n-box" x="20" y="204" width="120" height="28" rx="6"/><text class="tm" x="32" y="223">name-check.js</text>
+        <rect class="n-box" x="20" y="238" width="120" height="28" rx="6"/><text class="tm" x="32" y="257">*.css</text>
+        <text class="t2" x="20" y="290">+ more worlds, art, shell</text>
+        <path class="wire a" d="M140 48C175 48 175 150 196 150"/>
+        <path class="wire a" d="M140 252C175 252 175 150 196 150"/>
+        <path class="wire a" d="M140 150H196"/>
+        <rect class="n-acc" x="198" y="122" width="96" height="56" rx="10"/>
+        <text class="t1" x="214" y="147">build.py</text>
+        <text class="t2" x="214" y="166">stitches</text>
+        <path class="wire a" d="M294 150H319" marker-end="url(#m2)"/>
+        <rect class="n-box" x="322" y="110" width="84" height="80" rx="10"/>
+        <text class="tm" x="334" y="140">index</text>
+        <text class="tm" x="334" y="156">.html</text>
+        <text class="t2" x="334" y="178">~350 KB</text>
+      </svg>
+      <figcaption>Change a small file, run the build, push. GitHub Pages publishes the new version within a minute or two.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 03 TRIP -->
+<section class="ch" id="trip">
+  <div class="ch-head">
+    <span class="num">03</span>
+    <h2>A request's trip</h2>
+    <p>Here's what happens, step by step, after you find a duck.</p>
+  </div>
+  <div class="split">
+    <figure>
+      <svg viewBox="0 0 420 560" role="img" aria-labelledby="seq-t">
+        <title id="seq-t">Sequence of one ping. The game saves locally, waits twenty seconds to bundle changes, and posts a ping to the game Worker, quackers-api. It checks the data and the rate limit, writes a batch to D1, and replies ok.</title>
+        <defs>
+          <marker id="s1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah e" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="s2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah d" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="s3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="n-acc" x="10" y="10" width="110" height="34" rx="8"/><text class="t1" x="44" y="32">Game</text>
+        <rect class="n-edge" x="155" y="10" width="110" height="34" rx="8"/><text class="t1" x="210" y="32" text-anchor="middle">quackers-api</text>
+        <rect class="n-data" x="300" y="10" width="110" height="34" rx="8"/><text class="t1" x="344" y="32">D1</text>
+        <path class="lane" d="M65 44V550M210 44V550M355 44V550"/>
+
+        <circle class="dot-a" cx="65" cy="78" r="5"/>
+        <text class="t2" x="78" y="74">You find a duck.</text>
+        <text class="t2" x="78" y="91">Saved on device.</text>
+
+        <circle class="dot-a" cx="65" cy="132" r="5"/>
+        <text class="t2" x="78" y="120">Wait 20 s, so finds</text>
+        <text class="t2" x="78" y="136">close together go</text>
+        <text class="t2" x="78" y="152">as one ping.</text>
+
+        <path class="wire e" d="M65 178H207" marker-end="url(#s1)"/>
+        <text class="tm" x="74" y="170">POST /v1/ping</text>
+        <text class="t2" x="74" y="196">JSON, 6 s timeout</text>
+
+        <circle class="dot-e" cx="210" cy="234" r="5"/>
+        <text class="t2" x="222" y="230">Check the data:</text>
+        <text class="t2" x="222" y="247">ID format, allowed words,</text>
+        <text class="t2" x="222" y="264">numbers in safe ranges.</text>
+
+        <circle class="dot-e" cx="210" cy="302" r="5"/>
+        <text class="t2" x="222" y="298">Rate limit: under 30</text>
+        <text class="t2" x="222" y="315">pings a minute?</text>
+
+        <path class="wire d" d="M210 352H352" marker-end="url(#s2)"/>
+        <text class="t2" x="222" y="344">one batch of SQL writes</text>
+        <text class="t2" x="222" y="370">players, daily, totals</text>
+
+        <path class="wire dash" d="M355 404H213" marker-end="url(#s3)"/>
+        <text class="t2" x="236" y="398">done</text>
+
+        <path class="wire dash" d="M210 450H68" marker-end="url(#s3)"/>
+        <text class="tm" x="80" y="442">{ "ok": true }</text>
+
+        <circle class="dot-a" cx="65" cy="494" r="5"/>
+        <text class="t2" x="78" y="490">Clear sent stats</text>
+        <text class="t2" x="78" y="506">from the queue.</text>
+        <text class="t2" x="78" y="522">On failure, keep</text>
+        <text class="t2" x="78" y="538">them for later.</text>
+      </svg>
+      <figcaption>The whole round trip usually takes well under a second.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>A <b>request</b> is a message from the game to a Worker. Pings go to the game Worker, <code>quackers-api</code>. It goes to an address called an <b>endpoint</b>, like <code>/v1/ping</code>, and carries data in <b>JSON</b>, a simple text format for lists and labelled values. Every request travels over HTTPS, so it's encrypted on the way.</p>
+      <p>This is roughly what a ping looks like. The ID is random letters and numbers the game makes the first time it runs. Nothing in it says who you are.</p>
+      <div class="codecap"><span>request body (example values)</span><span>POST /v1/ping</span></div>
+<pre><code>{
+  <span class="k">"pid"</span>: <span class="s">"r7k2…random…m9qx"</span>,  <span class="c">// random device ID</span>
+  <span class="k">"device"</span>: <span class="s">"tablet"</span>,         <span class="c">// phone, tablet or computer</span>
+  <span class="k">"mode"</span>: <span class="s">"app"</span>,              <span class="c">// home-screen app or browser</span>
+  <span class="k">"ducks"</span>: 42,
+  <span class="k">"worlds"</span>: 3,
+  <span class="k">"points"</span>: 1280,
+  <span class="k">"games"</span>: { <span class="k">"egg"</span>: 6, <span class="k">"jump"</span>: 4 },  <span class="c">// best level</span>
+  <span class="k">"where"</span>: { <span class="k">"world"</span>: <span class="s">"sea"</span>, <span class="k">"screen"</span>: <span class="s">"reef"</span> },
+  <span class="k">"ev"</span>: [ { <span class="k">"t"</span>: <span class="s">"try"</span>, <span class="k">"g"</span>: <span class="s">"egg"</span>, <span class="k">"l"</span>: 6, <span class="k">"win"</span>: true } ]
+}</code></pre>
+      <p>The rule every backend follows: <b>never trust the client</b>. Anyone can send anything to a public endpoint, so the game Worker re-checks every field. An ID that isn't 16 to 40 letters and numbers is turned away. A device that isn't one of the three allowed words is dropped. Duck counts are capped at 500 and levels at 10, and long lists are cut short. Bad data never reaches the database.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 WORKER -->
+<section class="ch" id="worker">
+  <div class="ch-head">
+    <span class="num">04</span>
+    <h2>The Workers: three programs, one job each</h2>
+    <p>The backend used to be one program that did everything. Now it's split into three, so each piece only has the power it needs.</p>
+  </div>
+  <div class="grid3">
+    <div class="card">
+      <span class="tag e">Public</span>
+      <h3>quackers-api, the game's door</h3>
+      <p>The only Worker the game talks to. It takes pings, runs Top Ducks, the Idea Box and friend links, handles the forget button, sorts out bots, answers the health check and runs the daily cleanup.</p>
+    </div>
+    <div class="card">
+      <span class="tag d">Private</span>
+      <h3>quackers-words, the word checker</h3>
+      <p>Holds the list of words that aren't allowed and answers one question: is this text OK? It has no web address, so nobody on the internet can reach it. Only the game Worker can, through a <b>service binding</b>, a private connection inside Cloudflare.</p>
+    </div>
+    <div class="card">
+      <span class="tag a">Grown-ups</span>
+      <h3>quackers-stats, the control room</h3>
+      <p>Serves the stats page, where a grown-up reviews ideas and can hide a leaderboard name. It needs a grown-up's sign-in, and the game never talks to it.</p>
+    </div>
+  </div>
+  <div class="split">
+    <div class="prose">
+      <p>This idea has a name: <b>least privilege</b>. Each part gets only what its job needs. The game's public door has no grown-up tools in it, so a mistake there can't reach them. And each Worker can be updated on its own without touching the others.</p>
+      <p>A Worker looks at which <b>endpoint</b> a request came to and runs the matching function. These are the doors the game uses, all on <code>quackers-api</code>.</p>
+    </div>
+  </div>
+  <div class="tblwrap">
+  <table class="tbl">
+    <thead><tr><th>Endpoint</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="m">POST /v1/ping</td><td>Takes the game's progress summary and events. Updates the player's row, the players-per-day list and the shared totals.</td></tr>
+      <tr><td class="m">GET /v1/board</td><td>Returns the Top Ducks leaderboard: the top 25 by ducks found, then worlds finished, then who joined the board first. Also your own rank if you're further down.</td></tr>
+      <tr><td class="m">POST /v1/board</td><td>Sets your leaderboard nickname, once it passes the name check and nobody else has it.</td></tr>
+      <tr><td class="m">GET /v1/ideas</td><td>This month's approved ideas with their hearts, your own ideas and their status, and last month's winner.</td></tr>
+      <tr><td class="m">POST /v1/ideas</td><td>Suggests a new duck or world. It goes into a waiting line, not onto the board.</td></tr>
+      <tr><td class="m">POST /v1/ideas/vote</td><td>Adds or removes your one heart on an idea.</td></tr>
+      <tr><td class="m">/v1/friend/…</td><td>Makes your friend-link code, counts friends who joined, and credits the link when a new player finds their first duck.</td></tr>
+      <tr><td class="m">POST /v1/forget</td><td>Deletes everything stored for your device.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="grid3">
+    <div class="card">
+      <span class="tag e">Leaderboard</span>
+      <h3>Names checked twice</h3>
+      <p>The game checks a name as you type, for instant feedback. The real gate is <code>quackers-words</code>: the game Worker asks it about every nickname and idea. It blocks rude words (including tricks like swapping letters for numbers), websites, usernames, schools, grades and too many digits. If the checker can't answer, the name waits instead of slipping through.</p>
+    </div>
+    <div class="card">
+      <span class="tag a">Idea Box</span>
+      <h3>A grown-up reads every idea</h3>
+      <p>Each player can suggest 3 ideas a month. A filter catches personal details first, then a grown-up approves or declines each one before anyone else can see it. Approved ideas collect hearts, one per player, and the idea with the most hearts wins the month.</p>
+    </div>
+    <div class="card">
+      <span class="tag d">Friend link</span>
+      <h3>Hard to cheat</h3>
+      <p>A friend link carries a random 8-character code that leaves out look-alikes like l, 1, o and 0. It only counts if the new device really is new (it first played after the link was made, in the last two days) and has found a duck. Each sharer can earn at most 3 credits a day.</p>
+    </div>
+    <div class="card">
+      <span class="tag e">Bots</span>
+      <h3>Players, idle visits and bots</h3>
+      <p>Not every visit is a kid playing. Search engines and other programs load the game too. The game Worker sorts each device into player, idle or bot, using clues like whether it played at all or came from a data center, so the numbers count real players.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 DATA -->
+<section class="ch" id="data">
+  <div class="ch-head">
+    <span class="num">05</span>
+    <h2>The database: what's kept and why</h2>
+    <p>A database is a set of tables, like spreadsheets with strict columns. Quackers has 16 of them, and the most important design choice is which side of the wall each one sits on.</p>
+  </div>
+  <div class="vault">
+    <div class="zone p">
+      <span class="tag e">Linked to a random device ID</span>
+      <h3>Per device</h3>
+      <p>Needed so the leaderboard, Idea Box and friend links work for you. All of it is deleted by the forget button.</p>
+      <div class="chips">
+        <div class="chip"><b>players</b><span>Ducks found, worlds, Pond Points, best levels, last world and screen, device type, country and state, first and last day played, player or bot, and the kind of place it came from, like a search engine or a friend link.</span></div>
+        <div class="chip"><b>daily</b><span>Which days a device played. Kept 90 days for a players-per-day chart.</span></div>
+        <div class="chip"><b>board</b><span>Leaderboard nickname, and whether it's hidden.</span></div>
+        <div class="chip"><b>ideas · idea_votes</b><span>Ideas and hearts. The link to the device is removed when the month ends.</span></div>
+        <div class="chip"><b>friends · referrals</b><span>Your share code and how many joined. For a new player, only that they were counted, not who invited them.</span></div>
+      </div>
+    </div>
+    <div class="zone t">
+      <span class="tag d">Totals only</span>
+      <h3>Not linked to anyone</h3>
+      <p>Just counters. No device ID is stored with them, so they can't be traced back to a player.</p>
+      <div class="chips">
+        <div class="chip"><b>duck_finds</b><span>How many times each duck has been found.</span></div>
+        <div class="chip"><b>levels</b><span>Tries and wins per mini game level, to tune difficulty.</span></div>
+        <div class="chip"><b>shop · earn</b><span>What gets bought, and where Pond Points come from.</span></div>
+        <div class="chip"><b>sessions</b><span>How long a play session lasts, under its own throwaway ID.</span></div>
+        <div class="chip"><b>visits · cities</b><span>Visits per city per day, as a count only, with bots counted apart from players.</span></div>
+      </div>
+    </div>
+    <div class="zone h">
+      <span class="tag a">Housekeeping</span>
+      <h3>For the system</h3>
+      <p>Tables the Workers use to protect themselves.</p>
+      <div class="chips">
+        <div class="chip"><b>limits</b><span>Short-lived counters for rate limits.</span></div>
+        <div class="chip"><b>usage</b><span>Daily request and row counts, to stay inside the free plan.</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="split">
+    <div class="prose">
+      <p>The Workers talk to D1 in <b>SQL</b>, the language almost every database speaks. Values are never pasted into the SQL text. They're passed separately as "bound parameters", which is the standard defence against a classic attack called SQL injection.</p>
+      <p>A ping turns into several writes at once, sent as a single <b>batch</b>. Either they all happen or none do, so the tables never disagree with each other.</p>
+    </div>
+    <div class="prose">
+      <div class="codecap"><span>how a duck find is counted (simplified)</span><span>SQL</span></div>
+<pre><code><span class="k">INSERT INTO</span> duck_finds (duck, n)
+<span class="k">VALUES</span> (?1, 1)
+<span class="k">ON CONFLICT</span> (duck)
+<span class="k">DO UPDATE SET</span> n = n + 1;
+<span class="c">-- ?1 is filled in safely by the database,</span>
+<span class="c">-- never glued into the text.</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 06 PRIVACY -->
+<section class="ch" id="privacy">
+  <div class="ch-head">
+    <span class="num">06</span>
+    <h2>Privacy and safety by design</h2>
+    <p>Players are kids, so the rule is simple: data privacy comes first, always. These safeguards are built into the code, not just written in a policy.</p>
+  </div>
+  <div class="grid3">
+    <div class="card"><span class="tag e">Identity</span><h3>No accounts, no names</h3><p>A random device ID stands in for the player. No sign-up, no email, no real name. The only typed text is an optional nickname and Idea Box ideas, and both are filtered.</p></div>
+    <div class="card"><span class="tag e">Network</span><h3>No IP addresses, no logs</h3><p>The Workers don't save IP addresses or write request logs. Cloudflare works out a rough country, state and city from the connection. The city is only ever added to a daily count, never stored with a player.</p></div>
+    <div class="card"><span class="tag a">Choice</span><h3>Off switch and Do Not Track</h3><p>Turning off "Share game stats" in Settings stops all sending. If the browser has Do Not Track on, the game sends nothing at all.</p></div>
+    <div class="card"><span class="tag a">Review</span><h3>Humans in the loop</h3><p>No idea is visible to other players until a grown-up approves it, and declined ideas have their text erased right away. Any leaderboard name can be hidden.</p></div>
+    <div class="card"><span class="tag d">Deletion</span><h3>A real forget button</h3><p>One tap sends <code>/v1/forget</code>. The game Worker deletes the device's rows from every per-device table in one batch, takes its hearts back off ideas, and the game starts fresh with a new ID.</p></div>
+    <div class="card"><span class="tag d">Separation</span><h3>Totals stay totals</h3><p>Anything that doesn't need to be tied to a device isn't. Session lengths even use a separate throwaway ID so they can't be joined back to a player.</p></div>
+  </div>
+  <p class="callout"><b>Open source, no secrets in the design.</b> Nothing on this page is a secret, and the game's code is public. What stays private is data: player records and the keys a grown-up uses to run things. Those live in the Workers' settings and the database, never in the game's code. Good security doesn't depend on hiding how a system works.</p>
+</section>
+
+<!-- 07 LIMITS -->
+<section class="ch" id="limits">
+  <div class="ch-head">
+    <span class="num">07</span>
+    <h2>Rate limits and staying on the free plan</h2>
+    <p>The whole backend runs on Cloudflare's free plan. That only works because both sides are careful about how often they talk.</p>
+  </div>
+  <div class="split">
+    <div class="prose">
+      <p>A <b>rate limit</b> caps how many times something can happen in a window of time. The game Worker keeps a tiny counter per device and action in the <code>limits</code> table. Each counter expires on its own, and the Worker says no once it's full.</p>
+      <div class="tblwrap">
+      <table class="tbl">
+        <thead><tr><th>Action</th><th>Limit per device</th></tr></thead>
+        <tbody>
+          <tr><td>Game pings</td><td>30 a minute. Extras are told to slow down, and nothing is lost.</td></tr>
+          <tr><td>Nickname changes</td><td>5 an hour</td></tr>
+          <tr><td>Idea suggestions</td><td>10 tries an hour, 3 ideas a month</td></tr>
+          <tr><td>Hearts</td><td>60 an hour</td></tr>
+          <tr><td>Friend-link claims</td><td>10 an hour, and 3 credits a day per sharer</td></tr>
+          <tr><td>Forget requests</td><td>5 an hour</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The game is polite too. It bundles changes, skips a ping when nothing changed, and sends in the background every 5 minutes at most. If a request fails, it <b>backs off</b>: wait 1 minute, then 2, then 4, doubling up to an hour, so a struggling server isn't hammered. If the server says the daily allowance is used up, the game waits until it resets at midnight UTC.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 420 300" role="img" aria-labelledby="bo-t">
+        <title id="bo-t">Exponential back-off. After failures one to seven, the game waits 1, 2, 4, 8, 16, 32 and then 60 minutes before trying again.</title>
+        <text class="t3" x="20" y="22">WAIT AFTER EACH FAILURE (MINUTES)</text>
+        <path class="lane" d="M50 250H405M50 51H405"/>
+        <text class="t2" x="28" y="255">0</text>
+        <text class="t2" x="22" y="56">60</text>
+        <rect class="bar" x="62"  y="246.7" width="34" height="3.3"/>
+        <rect class="bar" x="110" y="243.4" width="34" height="6.6"/>
+        <rect class="bar" x="158" y="236.7" width="34" height="13.3"/>
+        <rect class="bar" x="206" y="223.5" width="34" height="26.5"/>
+        <rect class="bar" x="254" y="196.9" width="34" height="53.1"/>
+        <rect class="bar" x="302" y="143.9" width="34" height="106.1"/>
+        <rect class="bar l" x="350" y="51" width="34" height="199"/>
+        <text class="t2" x="75"  y="238">1</text>
+        <text class="t2" x="123" y="235">2</text>
+        <text class="t2" x="171" y="228">4</text>
+        <text class="t2" x="219" y="215">8</text>
+        <text class="t2" x="264" y="188">16</text>
+        <text class="t2" x="312" y="135">32</text>
+        <text class="t1" x="358" y="43">60</text>
+        <text class="t2" x="66" y="272">1st</text><text class="t2" x="112" y="272">2nd</text><text class="t2" x="162" y="272">3rd</text>
+        <text class="t2" x="210" y="272">4th</text><text class="t2" x="258" y="272">5th</text><text class="t2" x="306" y="272">6th</text><text class="t2" x="351" y="272">7th+</text>
+        <text class="t3" x="62" y="294">FAILURES IN A ROW</text>
+      </svg>
+      <figcaption>Exponential back-off: each wait doubles, up to a cap. One success resets it.</figcaption>
+    </figure>
+  </div>
+  <div class="split">
+    <div class="prose">
+      <p>The Workers also count their own work. Every request to the game Worker or the stats Worker adds to one shared daily tally of requests, rows read and rows written, saved in the <code>usage</code> table and compared with the free plan's daily allowance.</p>
+      <p>Most of the care above exists to keep these numbers small: batching, skipping pings that carry nothing new, and reading only the rows a request needs.</p>
+    </div>
+    <div class="tblwrap">
+    <table class="tbl">
+      <thead><tr><th>Free plan</th><th>Allowance</th></tr></thead>
+      <tbody>
+        <tr><td>Worker requests</td><td class="m">100,000 a day</td></tr>
+        <tr><td>Database rows read</td><td class="m">5,000,000 a day</td></tr>
+        <tr><td>Database rows written</td><td class="m">100,000 a day</td></tr>
+        <tr><td>Database storage</td><td class="m">500 MB</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- 08 CLEANUP -->
+<section class="ch" id="cleanup">
+  <div class="ch-head">
+    <span class="num">08</span>
+    <h2>Cleanup: data has an expiry date</h2>
+    <p>The safest data is data you no longer have. Once a day, the game Worker runs a cleanup that deletes anything past its time.</p>
+  </div>
+  <div class="split">
+    <ul class="tl">
+      <li><span class="when">Right away</span><p>A declined idea has its text erased.</p></li>
+      <li><span class="when">End of each month</span><p>Hearts on last month's ideas are removed, and ideas lose their link to the device that sent them. Only the idea and its final count remain.</p></li>
+      <li><span class="when">After 60 days</span><p>Ideas nobody reviewed are deleted.</p></li>
+      <li><span class="when">After 90 days</span><p>Old entries in the players-per-day list and the daily usage counts are deleted.</p></li>
+      <li><span class="when">After 1 year</span><p>A device that hasn't played for a year is deleted entirely, everywhere. Year-old session and city counts go too.</p></li>
+      <li><span class="when">Every run</span><p>Expired rate-limit counters are swept away.</p></li>
+    </ul>
+    <div class="prose">
+      <p>Cleanup rides along with normal traffic. The first game ping of the day starts it, and a once-a-day rate limit on the cleanup itself stops busy days from running it over and over.</p>
+      <p>It reuses the same delete steps as the forget button, just pointed at every device last seen more than a year ago. One piece of code doing two jobs means the two can't drift apart.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 09 HEALTH -->
+<section class="ch" id="health">
+  <div class="ch-head">
+    <span class="num">09</span>
+    <h2>Health monitoring</h2>
+    <p>Software breaks quietly. A health check is how you find out before players do.</p>
+  </div>
+  <div class="split flip">
+    <div class="prose">
+      <p>The game Worker has a health check that answers three questions: is it up, can it reach the database, and how close is today's usage to each free-plan limit, as a percentage. If the database can't be reached, it answers with error code 503 ("service unavailable") so anything watching knows right away.</p>
+      <p>A watcher calls the health check three times a day. If it fails, or any limit passes 70%, a grown-up gets an alert. Warning at 70% leaves time to react before anything actually stops.</p>
+      <p>And if the backend does go down, the design already covers it: the game keeps playing, stats wait in the queue, and the back-off keeps retries gentle until it's back.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 420 380" role="img" aria-labelledby="h-t">
+        <title id="h-t">Health monitoring. A watcher runs three times a day and calls the health check, which checks the Worker, the database and usage. The result is ok, near limit at 70 percent or more, or down. Near limit or down sends an alert.</title>
+        <defs>
+          <marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah w" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="n-box" x="20" y="20" width="380" height="58" rx="12"/>
+        <text class="t1" x="38" y="45">Watcher</text>
+        <text class="t2" x="38" y="64">runs 3 times a day</text>
+        <path class="wire" d="M210 78V105" marker-end="url(#h1)"/>
+        <rect class="n-edge" x="20" y="108" width="380" height="84" rx="12"/>
+        <text class="t1" x="38" y="134">Health check</text>
+        <text class="t2" x="38" y="154">Worker up?  Database up?</text>
+        <text class="t2" x="38" y="172">Usage as a % of each daily limit</text>
+        <path class="wire" d="M80 192V231" marker-end="url(#h1)"/>
+        <path class="wire" d="M210 192V231" marker-end="url(#h1)"/>
+        <path class="wire" d="M340 192V231" marker-end="url(#h1)"/>
+        <rect class="n-data" x="20" y="234" width="120" height="56" rx="10"/>
+        <text class="t1" x="36" y="259">ok</text><text class="t2" x="36" y="277">nothing to do</text>
+        <rect class="n-acc" x="150" y="234" width="120" height="56" rx="10"/>
+        <text class="t1" x="166" y="259">near limit</text><text class="t2" x="166" y="277">any use ≥ 70%</text>
+        <rect class="n-warn" x="280" y="234" width="120" height="56" rx="10"/>
+        <text class="t1" x="296" y="259">down</text><text class="t2" x="296" y="277">error 503</text>
+        <path class="wire w" d="M210 290V318H325"/>
+        <path class="wire w" d="M340 290V329" marker-end="url(#h2)"/>
+        <rect class="n-warn" x="250" y="332" width="150" height="38" rx="10"/>
+        <text class="t1" x="268" y="356">alert a grown-up</text>
+      </svg>
+      <figcaption>Monitoring only reads totals. It never looks at a player's data.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>Quackers is designed by Mitchell and built with his dad, with help from an AI coding assistant. Play it at <a href="https://quackersgame.com">quackersgame.com</a>.</p>
+  <p>This page explains how the system is built. It shows no player data.</p>
+  <p><a href="/quackers/">Back to the Quackers page</a></p>
+</footer>
+
+</main>
+
+<nav class="secnav many" id="secnav" aria-label="Sections">
+  <a href="#map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg><span>Map</span></a>
+  <a href="#front"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg><span>Front</span></a>
+  <a href="#trip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.5 18.5h7a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7h7"/></svg><span>Trip</span></a>
+  <a href="#worker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></svg><span>Workers</span></a>
+  <a href="#data"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg><span>Data</span></a>
+  <a href="#privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg><span>Privacy</span></a>
+  <a href="#limits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4-5"/><path d="M3.5 17h17"/></svg><span>Limits</span></a>
+  <a href="#cleanup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5l-4 8"/><path d="M6 12.5l9 4-2 4.5c-3.5-.3-7-2-9.5-4.5z"/><path d="M8 18l1.5-3M11 19.5l1.2-2.6"/></svg><span>Clean</span></a>
+  <a href="#health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h4l2.5-6 4 12 2.5-6h6"/></svg><span>Health</span></a>
+</nav>
+
+<script>
+/* Section menu: highlight the section you're reading. Links are plain anchors. */
+(function(){
+  var nav=document.getElementById("secnav"); if(!nav) return;
+  var links=[].slice.call(nav.querySelectorAll("a[href^='#']")), map={};
+  links.forEach(function(a){ var el=document.getElementById(a.getAttribute("href").slice(1)); if(el) map[el.id]=a; });
+  function mark(id){ links.forEach(function(a){ if(a===map[id]) a.setAttribute("aria-current","true"); else a.removeAttribute("aria-current"); }); }
+  if(!("IntersectionObserver" in window)) return;
+  var seen={};
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ seen[e.target.id]=e.isIntersecting; });
+    var ids=Object.keys(map), cur=null;
+    for(var i=0;i<ids.length;i++){ if(seen[ids[i]]){ cur=ids[i]; break; } }
+    if(cur) mark(cur);
+  },{rootMargin:"-30% 0px -60% 0px"});
+  Object.keys(map).forEach(function(id){ io.observe(document.getElementById(id)); });
+  var first=Object.keys(map)[0]; if(first) mark(first);
+})();
+</script>
+</body>
+</html>
